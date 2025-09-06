@@ -20,6 +20,8 @@
 # production
 /build
 
+/BackEnd
+
 # misc
 .DS_Store
 *.pem

@@ -1,103 +1,204 @@
-import Image from "next/image";
+"use client"
+
+import { 
+  createRef, useEffect, useRef,
+  useState,
+ } from "react";
+import { redirect } from 'next/navigation'
+import Link from "next/link";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import produtos from "@/util/listProdutos";
+
+// Estilos
+import "bootstrap-icons/font/bootstrap-icons.css";
+
+// Components
+import Menu from "@/components/layout/menu";
+import { Button } from "@/components/ui/button";
+import { 
+  Table,     TableBody, TableFooter,
+  TableCell, TableHead, TableHeader, 
+  TableRow
+ } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+
+// Types
+import Products from "@/types/products";
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [searchP, setSearchP] = useState("")
+  const liRefTableEE = useRef<HTMLTableCellElement[]>([]); // Por ser uma lista gerada de maneira dinâmica, utilizei useRef como uma lista para guardar cada propriedade.
+  const queryClient = useQueryClient();
+  
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['produtos'],
+    queryFn: async () => {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      return produtos;
+  }})
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  const deleteMutation = useMutation({
+    mutationFn: async ({init, deleteCount} : {init: number, deleteCount : number}) => {
+      const confirmExclude = confirm("Tem certeza que deseja excluir? Esta ação não pode ser desfeita.");
+      if (!confirmExclude) return produtos;
+      produtos.splice(init, deleteCount);
+      return produtos;
+    },
+    onSuccess: (data : Products[]) => {
+      queryClient.invalidateQueries({ queryKey: ['produtos'] });
+      console.log("Produto excluido");
+    }
+  });
+
+  const searchUser = useMutation({
+    mutationFn: async (searchTerm: string) => {
+      if (searchTerm.trim() === "") return produtos;
+      const result = produtos.filter(produto => produto.name.toLowerCase().includes(searchTerm.toLowerCase()));
+      return result;
+    },
+    onSuccess: (data : Products[]) => {
+      queryClient.invalidateQueries({ queryKey: ['produtos'] });
+      console.log("Busca realizada com sucesso:", data);
+    }
+  })
+
+  useEffect(() => {
+    if (produtos.length === 0) return;
+
+      liRefTableEE.current = Array(produtos.length).fill(null).map((_, i) => 
+        liRefTableEE.current[i] || createRef<HTMLTableCellElement>()
+    )}, [data]);
+    
+  if (error) return <div>Ocorreu um erro ao carregar os produtos.</div>;
+
+  return (
+    <div>
+      <Menu />
+      
+      <div className = "flex flex-col items-center mt-10*2 h-screen gap-6">
+
+        {isLoading && <div className = "rounded-full h-10 w-10 border-2 border-primary border-t-0 animate-spin mt-4" />}
+
+        {(!data && !isLoading ) &&
+          <>
+            <h3>Parece que ainda não há nenhum produto aqui, adicione um produto</h3>
+            <Button 
+              asChild
+              className = "bg-action w-10*3 mb-4 hover:bg-action/70 hover:transition-colors"
+              variant = "default" 
+            >
+              <Link href="/gerar-produtos">
+                Adicionar Produto
+              </Link>
+            </Button>
+          </>
+        }
+        {data && 
+          <Table className = "w-3/4 m-auto bg-primary/10 rounded-xl shadow-lg mt-4 border-collapse table-auto text-sm md:text-base ">
+            
+            <TableHeader>
+
+              <TableRow className = "bg-primary/70 hover:bg-primary hover:transition-colors">
+                <TableHead className = "text-center p-4" colSpan={6}>
+                  <div className = "flex justify-between items-center">
+                    <Input 
+                      type="text" 
+                      placeholder="Buscar produto..." 
+                      className = "w-1/3 p-2 rounded-lg bg-secondary/30 border border-border focus:outline-none focus:ring-2 focus:ring-action focus:border-transparent focus:bg-secondary/50"
+                      value = {searchP}
+                      onChange = {(e) => {
+                        setSearchP(e.target.value);
+                        searchUser.mutate(e.target.value);
+                      }}
+                    />
+                    <h4 className = "text-lg" >Lista de Produtos</h4>
+
+                    <Button 
+                      asChild
+                      className = "bg-action w-10*3 hover:bg-action/70 hover:transition-colors"
+                      variant = "default" 
+                    >
+                      <Link href="/gerar-produtos">
+                        Adicionar Produto
+                        <i className = "bi bi-plus-lg" />
+                      </Link>
+                    </Button>
+                  </div>
+                </TableHead>
+              </TableRow>
+
+              <TableRow className = "bg-primary/70 hover:bg-primary/100 hover:transition-colors">
+                <TableHead className = "w-[100px] text-center text-title whitespace-nowrap">ID</TableHead>
+                <TableHead className = " text-center text-title whitespace-nowrap">Nome</TableHead>
+                <TableHead className = " text-center text-title whitespace-nowrap" >Preço</TableHead>
+                <TableHead className = " text-center text-title whitespace-nowrap" >Descrição</TableHead>
+                <TableHead className = " text-center text-title whitespace-nowrap" >Quantidade</TableHead>
+                <TableHead className = " text-center text-title whitespace-nowrap" />
+              </TableRow>
+            
+            </TableHeader>
+            
+            <TableBody>
+              {data.map((produto, index) => (
+                <TableRow 
+                  key={produto.id} 
+                  className = "hover:bg-primary/20 hover:transition-colors"
+                  onMouseEnter={() => {liRefTableEE.current[index].style.display = 'inline-block'}} // Faz os botões de excluir e editar aparecerem
+                  onMouseLeave={() => {liRefTableEE.current[index].style.display = 'none'}} // Faz os botões de excluir e editar desaparecerem
+                >
+                  <TableCell className = "font-medium font-text text-center">{produto.id}</TableCell>
+                  <TableCell className = "w-[100px] md:w-auto text-center font-text">{produto.name}</TableCell>
+                  <TableCell className = "w-[100px] md:w-auto text-center font-text">R$ {produto.price.toFixed(2).replace('.', ',')}</TableCell>
+                  <TableCell className = "w-[100px] md:w-auto text-center font-text">{produto.description}</TableCell>
+                  <TableCell className = "w-[100px] md:w-auto text-center font-text" >{produto.quantity}</TableCell>
+                  
+                  <TableCell 
+                    className = "text-center font-text"
+                    ref = {e => { liRefTableEE.current[index] = e! }} 
+                    style = {{display: "none"}}
+                  >
+                    <div>
+                      <Button
+                        variant = "destructive"
+                        className = "bg-destructive hover:bg-destructive/70 hover:transition-colors"
+                        onClick={() => deleteMutation.mutate({init: index,  deleteCount: 1})}
+                      >
+                        <i className = "bi bi-trash3-fill" />
+                      </Button>
+
+                      <Button
+                        variant = "default"
+                        className = "bg-action hover:bg-action/70 hover:transition-colors ml-2"
+                      >
+                        Editar 
+                        <i className = "bi bi-pencil-fill" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+
+            <TableFooter>
+              <TableRow className = "bg-primary/30 hover:bg-primary/40 hover:transition-colors">
+                <TableCell className = "font-medium font-text text-end" colSpan={6}>
+                  
+                  <Button 
+                    variant = "destructive"
+                    className = "hover:bg-destructive/70 hover:transition-colors"
+                    onClick={() => deleteMutation.mutate({init: 0, deleteCount: produtos.length})}
+                  >
+                    Remover todos
+                  </Button>
+
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
+        }
+      </div>
+      
     </div>
   );
 }
